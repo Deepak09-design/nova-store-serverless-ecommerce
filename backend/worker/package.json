@@ -1,0 +1,14 @@
+
+{
+  "name": "nova-store-order-worker",
+  "version": "1.0.0",
+  "description": "Docker-based SQS order processing worker for NOVA STORE",
+  "main": "worker.js",
+  "scripts": {
+    "start": "node worker.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-sqs": "^3.1178.0",
+    "mysql2": "^3.24.6"
+  }
+}
