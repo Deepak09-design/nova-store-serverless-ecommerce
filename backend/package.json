@@ -19,7 +19,6 @@
     "@aws-sdk/client-sqs": "^3.1178.0",
     "@aws-sdk/credential-provider-node": "^3.972.99",
     "@aws-sdk/lib-dynamodb": "^3.1178.0",
-    "@opensearch-project/opensearch": "^3.10.0",
-    "mysql2": "^3.24.6"
+    "@opensearch-project/opensearch": "^3.10.0"
   }
 }

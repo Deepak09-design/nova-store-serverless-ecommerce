@@ -1,8 +1,9 @@
-const mysql = require("mysql2/promise");
-const { randomUUID } = require("crypto");
+const { createHash } = require("crypto");
 
 const {
   BatchGetCommand,
+  GetCommand,
+  PutCommand,
 } = require("@aws-sdk/lib-dynamodb");
 
 const {
@@ -14,39 +15,70 @@ const dynamodb = require("../shared/dynamodb");
 const response = require("../shared/response");
 
 const PRODUCTS_TABLE = process.env.PRODUCTS_TABLE;
+const ORDERS_TABLE = process.env.ORDERS_TABLE;
 const ORDERS_QUEUE_URL = process.env.ORDERS_QUEUE_URL;
 
 const sqs = new SQSClient({
   region: process.env.AWS_REGION || "us-east-1",
 });
 
-let pool;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function getDatabasePool() {
-  if (!pool) {
-    pool = mysql.createPool({
-      host: process.env.DB_HOST,
-      user: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-      database: process.env.DB_NAME,
-      port: Number(process.env.DB_PORT || 3306),
-      waitForConnections: true,
-      connectionLimit: 5,
-      queueLimit: 0,
-      ssl: process.env.DB_SSL === "true"
-        ? { rejectUnauthorized: true }
-        : undefined,
-    });
+function createOrderId(userId, idempotencyKey) {
+  return createHash("sha256")
+    .update(`${userId}:${idempotencyKey}`)
+    .digest("hex");
+}
+
+async function getProducts(productIds) {
+  let pendingKeys = productIds.map((productId) => ({ productId }));
+  const products = [];
+
+  for (let attempt = 0; attempt < 5 && pendingKeys.length > 0; attempt++) {
+    const result = await dynamodb.send(
+      new BatchGetCommand({
+        RequestItems: {
+          [PRODUCTS_TABLE]: {
+            Keys: pendingKeys,
+          },
+        },
+      })
+    );
+
+    products.push(...(result.Responses?.[PRODUCTS_TABLE] || []));
+
+    pendingKeys =
+      result.UnprocessedKeys?.[PRODUCTS_TABLE]?.Keys || [];
+
+    if (pendingKeys.length > 0) {
+      await sleep(100 * (attempt + 1));
+    }
   }
 
-  return pool;
+  if (pendingKeys.length > 0) {
+    throw new Error("Could not retrieve all products from DynamoDB");
+  }
+
+  return products;
+}
+
+async function sendOrderMessage(order) {
+  await sqs.send(
+    new SendMessageCommand({
+      QueueUrl: ORDERS_QUEUE_URL,
+      MessageBody: JSON.stringify({
+        orderId: order.orderId,
+        userId: order.userId,
+        totalAmount: order.totalAmount,
+        createdAt: order.createdAt,
+      }),
+    })
+  );
 }
 
 exports.handler = async (event) => {
-  let connection;
-
   try {
-    if (!PRODUCTS_TABLE || !ORDERS_QUEUE_URL) {
+    if (!PRODUCTS_TABLE || !ORDERS_TABLE || !ORDERS_QUEUE_URL) {
       return response(500, {
         success: false,
         message: "Required environment variables are missing",
@@ -62,13 +94,6 @@ exports.handler = async (event) => {
       return response(200, { success: true });
     }
 
-    if (method !== "POST") {
-      return response(405, {
-        success: false,
-        message: "Method not allowed",
-      });
-    }
-
     const claims = event.requestContext?.authorizer?.jwt?.claims;
     const userId = claims?.sub;
 
@@ -79,21 +104,80 @@ exports.handler = async (event) => {
       });
     }
 
-    const body = JSON.parse(event.body || "{}");
-    const { customerName, email, items, idempotencyKey } = body;
+    // Retrieve one order belonging to the authenticated user.
+    if (method === "GET") {
+      const orderId = event.pathParameters?.orderId;
+
+      if (!orderId) {
+        return response(400, {
+          success: false,
+          message: "orderId is required",
+        });
+      }
+
+      const result = await dynamodb.send(
+        new GetCommand({
+          TableName: ORDERS_TABLE,
+          Key: { orderId },
+        })
+      );
+
+      const order = result.Item;
+
+      if (!order || order.userId !== userId) {
+        return response(404, {
+          success: false,
+          message: "Order not found",
+        });
+      }
+
+      return response(200, {
+        success: true,
+        order,
+      });
+    }
+
+    if (method !== "POST") {
+      return response(405, {
+        success: false,
+        message: "Method not allowed",
+      });
+    }
+
+    let body;
+
+    try {
+      body = JSON.parse(event.body || "{}");
+    } catch {
+      return response(400, {
+        success: false,
+        message: "Request body must contain valid JSON",
+      });
+    }
+
+    const {
+      customerName,
+      email,
+      items,
+      idempotencyKey,
+    } = body;
 
     if (
-      !customerName ||
-      !email ||
+      typeof customerName !== "string" ||
+      !customerName.trim() ||
+      customerName.trim().length > 120 ||
+      typeof email !== "string" ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) ||
       !Array.isArray(items) ||
       items.length === 0 ||
-      !idempotencyKey ||
+      items.length > 100 ||
       typeof idempotencyKey !== "string" ||
+      !idempotencyKey.trim() ||
       idempotencyKey.length > 128
     ) {
       return response(400, {
         success: false,
-        message: "Customer details, items and a valid idempotencyKey are required",
+        message: "Valid customer details, items and idempotencyKey are required",
       });
     }
 
@@ -101,38 +185,44 @@ exports.handler = async (event) => {
 
     for (const item of items) {
       if (
-        !item.productId ||
+        !item ||
+        typeof item.productId !== "string" ||
+        !item.productId.trim() ||
         !Number.isInteger(Number(item.quantity)) ||
-        Number(item.quantity) <= 0 ||
+        Number(item.quantity) < 1 ||
         Number(item.quantity) > 100
       ) {
         return response(400, {
           success: false,
-          message: "Every item needs a productId and quantity between 1 and 100",
+          message: "Each item needs a productId and quantity between 1 and 100",
         });
       }
 
-      const productId = String(item.productId);
+      const productId = item.productId.trim();
+      const quantity =
+        (quantities.get(productId) || 0) + Number(item.quantity);
 
-      quantities.set(
-        productId,
-        (quantities.get(productId) || 0) + Number(item.quantity)
-      );
+      if (quantity > 100) {
+        return response(400, {
+          success: false,
+          message: "Maximum quantity per product is 100",
+        });
+      }
+
+      quantities.set(productId, quantity);
     }
 
     const productIds = [...quantities.keys()];
 
-    const productResult = await dynamodb.send(
-      new BatchGetCommand({
-        RequestItems: {
-          [PRODUCTS_TABLE]: {
-            Keys: productIds.map((productId) => ({ productId })),
-          },
-        },
-      })
-    );
+    if (productIds.length > 100) {
+      return response(400, {
+        success: false,
+        message: "An order can contain at most 100 different products",
+      });
+    }
 
-    const products = productResult.Responses?.[PRODUCTS_TABLE] || [];
+    const products = await getProducts(productIds);
+
     const productMap = new Map(
       products.map((product) => [product.productId, product])
     );
@@ -168,133 +258,124 @@ exports.handler = async (event) => {
         .toFixed(2)
     );
 
-    const db = getDatabasePool();
-    connection = await db.getConnection();
+    const customer = {
+      customerName: customerName.trim(),
+      email: email.trim().toLowerCase(),
+    };
 
-    await connection.beginTransaction();
+    const requestHash = createHash("sha256")
+      .update(
+        JSON.stringify({
+          customer,
+          items: orderItems,
+        })
+      )
+      .digest("hex");
 
-    // Reuse an existing order if this request was already submitted.
-    const [existingRows] = await connection.execute(
-      "SELECT order_id, user_id, total_amount, status, created_at FROM orders WHERE idempotency_key = ? FOR UPDATE",
-      [idempotencyKey]
+    const orderId = createOrderId(userId, idempotencyKey);
+
+    const existingResult = await dynamodb.send(
+      new GetCommand({
+        TableName: ORDERS_TABLE,
+        Key: { orderId },
+        ConsistentRead: true,
+      })
     );
 
-    if (existingRows.length > 0) {
-      const existing = existingRows[0];
+    if (existingResult.Item) {
+      const existing = existingResult.Item;
 
-      if (existing.user_id !== userId) {
-        await connection.rollback();
-
+      if (existing.requestHash !== requestHash) {
         return response(409, {
           success: false,
-          message: "Idempotency key already belongs to another user",
+          message: "This idempotencyKey was already used for a different order",
         });
       }
 
-      await connection.commit();
-
-      // Safe to send again: SQS Standard queues may deliver duplicates.
-      await sqs.send(
-        new SendMessageCommand({
-          QueueUrl: ORDERS_QUEUE_URL,
-          MessageBody: JSON.stringify({
-            orderId: existing.order_id,
-            userId,
-            totalAmount: Number(existing.total_amount),
-            createdAt: existing.created_at,
-          }),
-        })
-      );
+      // Retry queue delivery if the original SQS send failed.
+      await sendOrderMessage(existing);
 
       return response(200, {
         success: true,
         message: "Existing order returned",
-        order: {
-          orderId: existing.order_id,
-          userId,
-          totalAmount: Number(existing.total_amount),
-          status: existing.status,
-        },
+        order: existing,
       });
     }
 
-    const orderId = randomUUID();
+    const createdAt = new Date().toISOString();
 
-    await connection.execute(
-      `INSERT INTO orders
-       (order_id, user_id, customer_name, email, total_amount, status, created_at, idempotency_key)
-       VALUES (?, ?, ?, ?, ?, ?, NOW(3), ?)`,
-      [
-        orderId,
-        userId,
-        String(customerName).trim(),
-        String(email).trim().toLowerCase(),
-        totalAmount,
-        "PENDING",
-        idempotencyKey,
-      ]
-    );
+    const order = {
+      orderId,
+      userId,
+      ...customer,
+      items: orderItems,
+      totalAmount,
+      status: "PENDING",
+      paymentStatus: "NOT_PAID",
+      fulfillmentStatus: "NOT_STARTED",
+      idempotencyKey,
+      requestHash,
+      createdAt,
+      updatedAt: createdAt,
+    };
 
-    for (const item of orderItems) {
-      await connection.execute(
-        `INSERT INTO order_items
-         (order_id, product_id, product_name, quantity, unit_price, line_total)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [
-          orderId,
-          item.productId,
-          item.productName,
-          item.quantity,
-          item.unitPrice,
-          item.lineTotal,
-        ]
+    try {
+      await dynamodb.send(
+        new PutCommand({
+          TableName: ORDERS_TABLE,
+          Item: order,
+          ConditionExpression: "attribute_not_exists(orderId)",
+        })
       );
+    } catch (error) {
+      if (error.name !== "ConditionalCheckFailedException") {
+        throw error;
+      }
+
+      // Another retry may have created the order simultaneously.
+      const retryResult = await dynamodb.send(
+        new GetCommand({
+          TableName: ORDERS_TABLE,
+          Key: { orderId },
+          ConsistentRead: true,
+        })
+      );
+
+      const existing = retryResult.Item;
+
+      if (!existing || existing.requestHash !== requestHash) {
+        return response(409, {
+          success: false,
+          message: "Order already exists with different request details",
+        });
+      }
+
+      await sendOrderMessage(existing);
+
+      return response(200, {
+        success: true,
+        message: "Existing order returned",
+        order: existing,
+      });
     }
 
-    await connection.commit();
-
-    // If SQS fails, the client can retry with the SAME idempotencyKey.
-    // The existing order is reused and its message is sent again.
-    await sqs.send(
-      new SendMessageCommand({
-        QueueUrl: ORDERS_QUEUE_URL,
-        MessageBody: JSON.stringify({
-          orderId,
-          userId,
-          totalAmount,
-        }),
-      })
-    );
+    // The order is saved first. If SQS fails, retry using the same key.
+    await sendOrderMessage(order);
 
     return response(201, {
       success: true,
       message: "Order created and sent for processing",
-      order: {
-        orderId,
-        userId,
-        items: orderItems,
-        totalAmount,
-        status: "PENDING",
-      },
+      order,
     });
   } catch (error) {
-    if (connection) {
-      try {
-        await connection.rollback();
-      } catch (rollbackError) {
-        console.error("Order rollback error:", rollbackError);
-      }
-    }
-
     console.error("Orders Lambda error:", error);
 
     return response(500, {
       success: false,
       message: "Unable to process order. Retry with the same idempotencyKey.",
     });
-  } finally {
-    if (connection) {
-      connection.release();
-    }
   }
 };
+EOFcd /d/serverless-ecommerce-aws
+
+cat > backend/functions/orders/index.js <<'EOF'

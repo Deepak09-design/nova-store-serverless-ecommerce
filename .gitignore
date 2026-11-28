@@ -21,3 +21,16 @@ coverage/
 *.ppk
 .aws/
 credentials
+
+# Terraform local files
+terraform/.terraform/
+terraform/terraform.tfstate
+terraform/terraform.tfstate.*
+terraform/terraform.tfvars
+terraform/*.tfplan
+
+# Generated deployment packages
+*.zip
+
+# Root generated packages
+node_modules/
