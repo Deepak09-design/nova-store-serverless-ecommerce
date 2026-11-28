@@ -376,6 +376,3 @@ exports.handler = async (event) => {
     });
   }
 };
-EOFcd /d/serverless-ecommerce-aws
-
-cat > backend/functions/orders/index.js <<'EOF'

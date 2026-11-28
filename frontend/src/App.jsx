@@ -1,699 +1,608 @@
 
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  signIn,
+  signOut,
+  getCurrentUser,
+  fetchAuthSession,
+  fetchUserAttributes,
+} from "aws-amplify/auth";
 import { api } from "./api";
-import AuthPanel from "./AuthPanel";
-import { getCurrentUser, fetchAuthSession, signOut } from "aws-amplify/auth";
-import "./index.css";
 
-const demoProducts = [
-  { id: "1", name: "Studio Wireless Headphones", category: "Electronics", price: 129, oldPrice: 169, rating: 4.8, tag: "BESTSELLER", image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=900" },
-  { id: "2", name: "Minimal Everyday Watch", category: "Accessories", price: 89, oldPrice: 119, rating: 4.7, tag: "POPULAR", image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=900" },
-  { id: "3", name: "Classic Leather Sneakers", category: "Fashion", price: 74, oldPrice: 99, rating: 4.9, tag: "NEW", image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=900" },
-  { id: "4", name: "Everyday Travel Backpack", category: "Accessories", price: 59, oldPrice: 79, rating: 4.6, tag: "", image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=900" },
-  { id: "5", name: "Premium Camera", category: "Electronics", price: 499, oldPrice: 549, rating: 4.9, tag: "FEATURED", image: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=900" },
-  { id: "6", name: "Modern Sunglasses", category: "Fashion", price: 45, oldPrice: 60, rating: 4.5, tag: "", image: "https://images.unsplash.com/photo-1511499767150-a48a237f0083?w=900" },
-  { id: "7", name: "Portable Bluetooth Speaker", category: "Electronics", price: 65, oldPrice: 85, rating: 4.7, tag: "POPULAR", image: "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=900" },
-  { id: "8", name: "Essential Daily Sneakers", category: "Fashion", price: 82, oldPrice: 105, rating: 4.8, tag: "", image: "https://images.unsplash.com/photo-1549298916-b41d501d3772?w=900" },
-];
+const DEFAULT_IMAGE =
+  "https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=900";
 
-const categories = ["All", "Electronics", "Fashion", "Accessories"];
+const PRODUCT_IMAGES = {
+  headphones: "https://images.unsplash.com/photo-1546435770-a3e426bf472b?w=900",
+  watch: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=900",
+  sneakers: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=900",
+  leatherShoes: "https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?w=900",
+  backpack: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=900",
+  camera: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=900",
+  sunglasses: "https://images.unsplash.com/photo-1511499767150-a48a237f0083?w=900",
+  speaker: "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=900",
+};
 
-const API_CONFIGURED =
-  Boolean(import.meta.env.VITE_API_BASE_URL) &&
-  !import.meta.env.VITE_API_BASE_URL.includes("YOUR-API-GATEWAY-URL");
+function productImage(product) {
+  const name = String(
+    product?.name || product?.title || product?.productName || ""
+  ).toLowerCase();
 
-function normalizeProduct(product, index) {
-  return {
-    id: String(product.productId ?? product.id ?? index + 1),
-    name: product.name ?? product.title ?? "NOVA Product",
-    category: product.category ?? "Other",
-    price: Number(product.price ?? 0),
-    oldPrice: Number(product.oldPrice ?? product.price ?? 0),
-    rating: Number(product.rating ?? 4.5),
-    tag: product.tag ?? "",
-    image:
-      product.image ??
-      product.imageUrl ??
-      product.imageURL ??
-      "https://images.unsplash.com/photo-1491553895911-0055eca6402d?w=900",
-  };
+  if (name.includes("headphone") || name.includes("headset")) return PRODUCT_IMAGES.headphones;
+  if (name.includes("watch")) return PRODUCT_IMAGES.watch;
+  if (name.includes("classic") && (name.includes("leather") || name.includes("shoe"))) return PRODUCT_IMAGES.leatherShoes;
+  if (name.includes("sneaker") || name.includes("shoe")) return PRODUCT_IMAGES.sneakers;
+  if (name.includes("backpack") || name.includes("bag")) return PRODUCT_IMAGES.backpack;
+  if (name.includes("camera")) return PRODUCT_IMAGES.camera;
+  if (name.includes("sunglass") || name.includes("glasses")) return PRODUCT_IMAGES.sunglasses;
+  if (name.includes("speaker")) return PRODUCT_IMAGES.speaker;
+
+  return product?.image || product?.imageUrl || DEFAULT_IMAGE;
 }
 
-function App() {
-  const [products, setProducts] = useState(demoProducts);
+const css = `
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@500;600;700&display=swap');
+
+*{box-sizing:border-box}
+:root{font-family:'DM Sans',Arial,sans-serif;color:#202820;background:#fff;--green:#263f34;--gold:#b08a5b}
+html{scroll-behavior:smooth}
+body{margin:0;min-width:320px;background:#fff;color:#202820}
+button,input{font:inherit}
+button{cursor:pointer}
+.nav{min-height:76px;padding:12px 7%;display:flex;align-items:center;justify-content:space-between;gap:20px;background:#fff;border-bottom:1px solid #ecece7;position:sticky;top:0;z-index:50}
+.logo{font-size:27px;font-weight:900;letter-spacing:-1.5px;color:var(--green)}
+.logo:before{content:"✦ ";color:var(--gold)}
+.navright{display:flex;align-items:center;gap:12px}
+.nav a{font-size:13px;font-weight:700;color:var(--green)}
+.btn{border:0;background:var(--green);color:white;padding:13px 20px;font-size:12px;font-weight:800;letter-spacing:.3px;transition:.2s;border-radius:3px}
+.btn:hover{background:#3b5a49;transform:translateY(-1px)}
+.btn.light{background:#f0eee7;color:var(--green);border:1px solid #e5e1d7}
+.btn.dark{background:#202820;color:white}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.wrap{max-width:1440px;margin:auto;padding:30px 7% 80px}
+.hero{position:relative;overflow:hidden;min-height:370px;padding:65px 7%;display:flex;align-items:center;justify-content:space-between;gap:25px;background:linear-gradient(110deg,#253e33,#344d3e 58%,#69765c);color:#fff;margin:12px 0 55px;border-radius:4px}
+.hero:after{content:"N";position:absolute;right:8%;top:-100px;font-family:Georgia,serif;font-size:440px;line-height:1;color:#ffffff0c;pointer-events:none}
+.hero h1{position:relative;z-index:1;max-width:650px;font-family:'Playfair Display',Georgia,serif;font-size:clamp(38px,5.2vw,68px);font-weight:500;line-height:1.06;letter-spacing:-2px;margin:0 0 18px}
+.hero p{position:relative;z-index:1;color:#e1e7dc;font-size:14px;line-height:1.9;max-width:470px}
+.hero .btn{position:relative;z-index:1;background:#f5f3ed;color:#263f34;margin-top:14px;padding:15px 25px}
+.hero-symbol{font-size:100px;position:relative;z-index:1;color:#e3d4b8}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;margin:35px 0 25px;padding-bottom:18px;border-bottom:1px solid #e9e9e4}
+.toolbar h2,.panel h2{font-family:'Playfair Display',Georgia,serif;font-weight:500;font-size:32px;letter-spacing:-.7px;margin:0;color:#253d32}
+.search{width:min(100%,360px);padding:14px 16px;border:1px solid #deded5;background:#faf9f6;color:#263f34;border-radius:3px;outline:none}
+.search:focus,.field:focus{border-color:var(--gold);box-shadow:0 0 0 3px #a17b5215}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:34px 22px}
+.card{min-width:0;background:#fff;border:1px solid #efeee9;border-radius:4px;overflow:hidden;display:flex;flex-direction:column;transition:transform .25s,box-shadow .25s}
+.card:hover{transform:translateY(-5px);box-shadow:0 15px 35px #263f3415}
+.photo{height:285px;background:#f3f1eb;overflow:hidden;position:relative}
+.photo img{width:100%;height:100%;object-fit:cover;transition:transform .5s}
+.card:hover .photo img{transform:scale(1.055)}
+.cardbody{padding:17px 15px 15px;display:flex;flex-direction:column;flex:1}
+.cardbody h3{font-size:14px;font-weight:700;margin:0 0 8px;color:#253d32}
+.desc{font-size:11px;color:#898b81;line-height:1.7;min-height:35px}
+.price{font-size:18px;font-weight:800;color:#263f34;margin:13px 0}
+.price small{font-size:11px;color:#9b9b91;text-decoration:line-through;font-weight:400}
+.cardbody .btn{width:100%;margin-top:auto;padding:13px}
+.panel{background:#fff;border:1px solid #e9e7df;padding:25px;margin:22px 0;box-shadow:0 8px 28px #263f3408}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.field{width:100%;padding:14px;border:1px solid #deded5;background:#faf9f6;color:#263f34;border-radius:3px;margin:7px 0 14px;outline:none}
+.auth{max-width:440px;margin:55px auto;background:#fff;padding:35px;border:1px solid #e9e7df;box-shadow:0 15px 45px #263f3410;border-radius:4px}
+.auth h2{font-family:'Playfair Display',Georgia,serif;font-size:30px;font-weight:500;color:#263f34;margin-top:0}
+.auth p{font-size:13px;color:#85877f;line-height:1.7}
+.auth label{font-size:12px;font-weight:700;color:#263f34}
+.auth small{display:block;margin-top:16px;color:#888;font-size:11px;line-height:1.6}
+.cartitem{display:grid;grid-template-columns:75px 1fr auto;gap:15px;align-items:center;padding:16px 0;border-bottom:1px solid #eeede8}
+.cartitem img{width:75px;height:75px;object-fit:cover;background:#f3f1eb}
+.message{padding:14px 17px;background:#edf3ed;color:#315a40;border-left:3px solid #527b5e;margin:15px 0;font-size:13px;overflow-wrap:anywhere}
+.error{background:#fff0ed;color:#a33224;border-color:#bd5a48}
+footer{text-align:center;background:#263f34;color:#dce4dc;padding:35px 20px;font-size:11px;letter-spacing:1px;margin-top:50px}
+@media(max-width:1050px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.wrap{padding-left:5%;padding-right:5%}.photo{height:250px}}
+@media(max-width:700px){.nav{min-height:66px;padding:10px 5%}.logo{font-size:22px}.wrap{padding:16px 5% 55px}.hero{padding:38px 25px;min-height:300px;margin:8px 0 38px}.hero h1{font-size:40px}.hero p{font-size:12px}.hero-symbol{font-size:55px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:25px 13px}.photo{height:190px}.cardbody{padding:12px}.cardbody h3{font-size:12px}.desc{font-size:10px}.price{font-size:16px}.btn{padding:11px 13px}.toolbar h2{font-size:27px}.panel{padding:17px}.auth{padding:25px 20px;margin:35px auto}.cartitem{grid-template-columns:55px 1fr auto;gap:10px}.cartitem img{width:55px;height:55px}}
+@media(max-width:380px){.photo{height:155px}.hero h1{font-size:34px}.navright{gap:6px}}
+`;
+
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [token, setToken] = useState(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [products, setProducts] = useState([]);
   const [cart, setCart] = useState([]);
-  const [category, setCategory] = useState("All");
-  const [search, setSearch] = useState("");
-  const [cartOpen, setCartOpen] = useState(false);
-  const [mobileMenu, setMobileMenu] = useState(false);
-  const [loadingProducts, setLoadingProducts] = useState(false);
-  const [searchResults, setSearchResults] = useState(null);
-  const [searchLoading, setSearchLoading] = useState(false);
-  const [authUser, setAuthUser] = useState(null);
-  const [accessToken, setAccessToken] = useState(null);
-  const [authOpen, setAuthOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [showCart, setShowCart] = useState(false);
+  const [customerName, setCustomerName] = useState("");
+
+  async function refreshToken() {
+    const session = await fetchAuthSession();
+    const idToken = session.tokens?.idToken?.toString();
+    setToken(idToken || null);
+    return idToken || null;
+  }
+
+  async function loadProducts() {
+    try {
+      const result = await api.getProducts();
+      const list = Array.isArray(result)
+        ? result
+        : result.products || result.items || [];
+
+      setProducts(list.map((p, i) => ({
+        ...p,
+        id: String(p.productId || p.id || i),
+        name: p.name || p.title || "NOVA Product",
+        image: productImage(p),
+      })));
+    } catch (e) {
+      setError("Unable to load products: " + e.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadCart(currentToken = token) {
+    if (!currentToken) return;
+
+    try {
+      const result = await api.getCart(currentToken);
+      const items = Array.isArray(result)
+        ? result
+        : result.items || result.cart || result.cartItems || [];
+      setCart(items);
+    } catch (e) {
+      setError("Cart: " + e.message);
+    }
+  }
 
   useEffect(() => {
-    let cancelled = false;
+    loadProducts();
 
-    async function restoreSession() {
-      try {
-        const user = await getCurrentUser();
-        const session = await fetchAuthSession();
-        const token = session.tokens?.idToken?.toString();
-
-        if (!cancelled && token) {
-          setAuthUser({ email: user.signInDetails?.loginId || user.username });
-          setAccessToken(token);
-        }
-      } catch {
-        if (!cancelled) {
-          setAuthUser(null);
-          setAccessToken(null);
-        }
-      }
-    }
-
-    restoreSession();
-
-    return () => {
-      cancelled = true;
-    };
+    getCurrentUser()
+      .then(async (current) => {
+        setUser(current);
+        const currentToken = await refreshToken();
+        if (currentToken) await loadCart(currentToken);
+      })
+      .catch(() => {
+        setUser(null);
+        setToken(null);
+      });
   }, []);
+
+  const visibleProducts = useMemo(() => {
+    const q = query.toLowerCase().trim();
+    return products.filter((p) =>
+      !q || `${p.name} ${p.category || ""} ${p.description || ""}`
+        .toLowerCase().includes(q)
+    );
+  }, [products, query]);
+
+  const cartCount = cart.reduce(
+    (sum, item) => sum + Number(item.quantity || 1), 0
+  );
+
+  const total = cart.reduce((sum, item) => {
+    const id = String(item.productId || item.id || "");
+    const catalogProduct = products.find((p) => p.id === id);
+    const price = Number(
+      item.price ?? item.product?.price ?? catalogProduct?.price ?? 0
+    );
+    return sum + price * Number(item.quantity || 1);
+  }, 0);
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    setMessage("");
+
+    try {
+      await signIn({ username: email.trim(), password });
+      const current = await getCurrentUser();
+      setUser(current);
+      const currentToken = await refreshToken();
+      if (currentToken) await loadCart(currentToken);
+      setMessage("Welcome to NOVA STORE!");
+      setPassword("");
+    } catch (e) {
+      setError(e.message || "Sign in failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleLogout() {
     try {
       await signOut();
-      setAuthUser(null);
-      setAccessToken(null);
+      setUser(null);
+      setToken(null);
       setCart([]);
+      setMessage("You have signed out.");
+      setError("");
+    } catch (e) {
+      setError(e.message || "Sign out failed.");
+    }
+  }
+
+  async function addProduct(product) {
+    if (!user || !token) {
+      setError("Please sign in before adding products to your cart.");
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+    setMessage("");
+
+    try {
+      await api.addToCart(token, product.id, 1);
+      await loadCart(token);
+      setMessage(`${product.name} added to your cart.`);
+    } catch (e) {
+      setError("Unable to add product: " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function removeProduct(productId) {
+    setBusy(true);
+    setError("");
+    setMessage("");
+
+    try {
+      await api.removeCartItem(token, productId);
+      await loadCart(token);
+      setMessage("Product removed from your bag.");
+    } catch (e) {
+      setError("Unable to remove product: " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeQuantity(item, amount) {
+    const id = String(item.productId || item.id);
+    const quantity = Number(item.quantity || 1) + amount;
+
+    if (quantity < 1) {
+      await removeProduct(id);
+      return;
+    }
+
+    setBusy(true);
+    setError("");
+
+    try {
+      await api.updateCartItem(token, id, quantity);
+      await loadCart(token);
+    } catch (e) {
+      setError("Unable to update quantity: " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function checkout() {
+    if (busy) return;
+
+    setError("");
+    setMessage("");
+
+    if (!user || !token) {
+      setError("Please sign in again before placing your order.");
+      return;
+    }
+
+    if (!cart.length) {
+      setError("Your cart is empty.");
+      return;
+    }
+
+    const fullName = customerName.trim();
+
+    if (fullName.length < 2 || fullName.length > 120) {
+      setError("Please enter your full name (2–120 characters).");
+      return;
+    }
+
+    setBusy(true);
+
+    try {
+      let attributes = {};
+
+      try {
+        attributes = await fetchUserAttributes();
+      } catch (error) {
+        console.warn("Could not retrieve Cognito attributes:", error);
+      }
+
+      const customerEmail = String(
+        attributes.email || user.signInDetails?.loginId || email || ""
+      ).trim();
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+        throw new Error("A valid registered email address is required.");
+      }
+
+      const items = cart.map((item) => ({
+        productId: String(item.productId || item.id || ""),
+        quantity: Number(item.quantity || 1),
+      }));
+
+      if (items.some(item =>
+        !item.productId ||
+        !Number.isInteger(item.quantity) ||
+        item.quantity < 1
+      )) {
+        throw new Error("Your cart contains an invalid item. Refresh and try again.");
+      }
+
+      const orderPayload = {
+        customerName: fullName,
+        email: customerEmail,
+        items,
+        idempotencyKey: crypto.randomUUID(),
+      };
+
+      const result = await api.createOrder(orderPayload, token);
+
+      if (!result || result.success !== true) {
+        throw new Error(result?.message || "The server did not confirm your order.");
+      }
+
+      const orderId = result.order?.orderId || "Created";
+      setMessage(`Order placed successfully! Order ID: ${orderId}`);
+      setCustomerName("");
+      setShowCart(false);
+      await loadCart(token);
     } catch (error) {
-      console.error("Logout failed:", error);
+      console.error("Checkout error:", error);
+      setError(error.message || "Checkout failed. Please try again.");
+    } finally {
+      setBusy(false);
     }
   }
-
-  useEffect(() => {
-    if (!API_CONFIGURED || !accessToken) return;
-
-    let cancelled = false;
-
-    async function restoreSavedCart() {
-      try {
-        const result = await api.getCart(accessToken);
-        const savedItems = result.items ?? result.cart ?? result.data?.items ?? [];
-
-        if (!Array.isArray(savedItems)) {
-          throw new Error("Unexpected cart API response");
-        }
-
-        const restoredItems = await Promise.all(
-          savedItems.map(async (savedItem) => {
-            const productId = String(savedItem.productId);
-            let product = products.find((item) => item.id === productId)
-              ?? demoProducts.find((item) => item.id === productId);
-
-            if (!product) {
-              const productResult = await api.getProduct(productId);
-              product = normalizeProduct(productResult.product ?? productResult);
-            }
-
-            return {
-              ...product,
-              id: productId,
-              quantity: Number(savedItem.quantity) || 1,
-            };
-          })
-        );
-
-        if (!cancelled) setCart(restoredItems);
-      } catch (error) {
-        console.error("Unable to restore saved cart:", error);
-      }
-    }
-
-    restoreSavedCart();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [accessToken, products]);
-
-  useEffect(() => {
-    if (!API_CONFIGURED) return;
-
-    let cancelled = false;
-
-    async function loadProducts() {
-      try {
-        setLoadingProducts(true);
-
-        const result = await api.getProducts();
-
-        const productList = Array.isArray(result)
-          ? result
-          : result.products ?? result.items ?? result.data?.items ?? [];
-
-        if (!Array.isArray(productList)) {
-          throw new Error("Unexpected products API response");
-        }
-
-        if (!cancelled) {
-          setProducts(productList.map(normalizeProduct));
-        }
-      } catch (error) {
-        console.error("Unable to load products from API:", error);
-        if (!cancelled) {
-          setProducts(demoProducts);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoadingProducts(false);
-        }
-      }
-    }
-
-    loadProducts();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Search OpenSearch when the backend is configured.
-  // Keep local filtering as a fallback if the API is unavailable.
-  useEffect(() => {
-    if (!API_CONFIGURED) {
-      setSearchResults(null);
-      return;
-    }
-
-    let cancelled = false;
-
-    setSearchLoading(true);
-    setSearchResults(null);
-
-    const timer = setTimeout(async () => {
-      try {
-        const result = await api.searchProducts(search, category);
-
-        const productList = Array.isArray(result.products)
-          ? result.products
-          : [];
-
-        if (!cancelled) {
-          setSearchResults(productList.map(normalizeProduct));
-        }
-      } catch (error) {
-        console.error("OpenSearch request failed. Using local search:", error);
-
-        if (!cancelled) {
-          setSearchResults(null);
-        }
-      } finally {
-        if (!cancelled) {
-          setSearchLoading(false);
-        }
-      }
-    }, 350);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [search, category]);
-
-  const filteredProducts = useMemo(() => {
-    if (searchResults !== null) {
-      return searchResults;
-    }
-
-    return products.filter((product) => {
-      const matchesCategory =
-        category === "All" || product.category === category;
-
-      const matchesSearch = product.name
-        .toLowerCase()
-        .includes(search.toLowerCase());
-
-      return matchesCategory && matchesSearch;
-    });
-  }, [products, category, search, searchResults]);
-
-  const cartCount = cart.reduce(
-    (sum, item) => sum + item.quantity,
-    0
-  );
-
-  const cartTotal = cart.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
-
-  async function loadSavedCart(token) {
-    const result = await api.getCart(token);
-    const savedItems = result.items ?? result.cart ?? result.data?.items ?? [];
-
-    if (!Array.isArray(savedItems)) {
-      throw new Error("Unexpected cart API response");
-    }
-
-    const restoredItems = await Promise.all(
-      savedItems.map(async (savedItem) => {
-        const productId = String(savedItem.productId);
-        let product = products.find((item) => item.id === productId)
-          ?? demoProducts.find((item) => item.id === productId);
-
-        if (!product) {
-          const productResult = await api.getProduct(productId);
-          const productData = productResult.product ?? productResult;
-          product = normalizeProduct(productData);
-        }
-
-        return {
-          ...product,
-          id: productId,
-          quantity: Number(savedItem.quantity) || 1,
-        };
-      })
-    );
-
-    setCart(restoredItems);
-  }
-
-  async function addToCart(product) {
-    if (API_CONFIGURED && !accessToken) {
-      setAuthOpen(true);
-      alert("Please sign in before adding products to your saved cart.");
-      return;
-    }
-
-    if (API_CONFIGURED && accessToken) {
-      try {
-        await api.addToCart(accessToken, product.id, 1);
-        await loadSavedCart(accessToken);
-      } catch (error) {
-        console.error("Unable to add item to saved cart:", error);
-        alert(error.message || "Unable to add this product to your cart.");
-      }
-      return;
-    }
-
-    setCart((current) => {
-      const existing = current.find((item) => item.id === product.id);
-
-      if (existing) {
-        return current.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
-      }
-
-      return [...current, { ...product, quantity: 1 }];
-    });
-  }
-
-  async function updateQuantity(id, change) {
-    if (API_CONFIGURED && !accessToken) {
-      setAuthOpen(true);
-      return;
-    }
-
-    if (API_CONFIGURED && accessToken) {
-      try {
-        const item = cart.find((entry) => entry.id === id);
-        if (!item) return;
-
-        const nextQuantity = item.quantity + change;
-
-        if (nextQuantity <= 0) {
-          await api.removeCartItem(accessToken, id);
-        } else {
-          await api.updateCartItem(accessToken, id, nextQuantity);
-        }
-
-        await loadSavedCart(accessToken);
-      } catch (error) {
-        console.error("Unable to update saved cart:", error);
-        alert(error.message || "Unable to update your cart.");
-      }
-      return;
-    }
-
-    setCart((current) =>
-      current
-        .map((item) =>
-          item.id === id
-            ? { ...item, quantity: item.quantity + change }
-            : item
-        )
-        .filter((item) => item.quantity > 0)
-    );
-  }
-
-  function checkout() {
-    if (!cart.length) return;
-
-    alert(
-      "Your NOVA STORE demo checkout is ready. Real order processing will be connected after backend and authentication setup."
-    );
-  }
-
   return (
-    <div className="app">
-      <div className="announcement">
-        ✦ FREE SHIPPING ON ORDERS OVER $100 <span> • </span> 30-DAY EASY RETURNS
-      </div>
+    <>
+      <style>{css}</style>
 
-      <header className="header">
-        <a className="logo" href="#home">
-          NOVA<span>.</span>
-        </a>
-
-        <button
-          className="mobile-toggle"
-          onClick={() => setMobileMenu(!mobileMenu)}
-          aria-label="Toggle menu"
-        >
-          ☰
-        </button>
-
-        <nav className={mobileMenu ? "nav nav-open" : "nav"}>
-          <a href="#home" onClick={() => setMobileMenu(false)}>Home</a>
-          <a href="#shop" onClick={() => setMobileMenu(false)}>Shop</a>
-          <a href="#story" onClick={() => setMobileMenu(false)}>Our story</a>
-        </nav>
-
-        <div className="header-actions">
-          {authUser ? (
-            <button className="auth-header-button" onClick={handleLogout}>
-              Sign out
-            </button>
+      <header className="nav">
+        <div className="logo">NOVA STORE</div>
+        <div className="navright">
+          {user ? (
+            <>
+              <button className="btn light" onClick={() => {
+                setShowCart(!showCart);
+                setError("");
+                setMessage("");
+              }}>
+                Bag ({cartCount})
+              </button>
+              <button className="btn dark" onClick={handleLogout}>
+                Sign out
+              </button>
+            </>
           ) : (
-            <button
-              className="auth-header-button"
-              onClick={() => setAuthOpen(true)}
-            >
-              Sign in
-            </button>
+            <a href="#login">Sign in</a>
           )}
-
-          <label className="search-box">
-            <span>⌕</span>
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search products..."
-            />
-          </label>
-
-          <button className="cart-button" onClick={() => setCartOpen(true)}>
-            Bag <span className="cart-count">{cartCount}</span>
-          </button>
         </div>
       </header>
 
-      <main>
-        <section className="hero" id="home">
-          <div className="hero-content">
-            <p className="eyebrow">THE EVERYDAY EDIT · 2026 COLLECTION</p>
-            <h1>
-              Find your next
-              <br />
-              favorite <em>thing.</em>
-            </h1>
-            <p className="hero-description">
-              Thoughtfully selected essentials for better everyday living.
-              Discover pieces you'll love, made to fit your lifestyle.
-            </p>
-            <a className="primary-button" href="#shop">
-              Explore collection <span>→</span>
-            </a>
-            <div className="hero-note">
-              <span>✦</span> Curated for the way you live.
-            </div>
-          </div>
-
-          <div className="hero-image">
-            <img
-              src="https://images.unsplash.com/photo-1441986300917-64674bd600d8?w=1400"
-              alt="Modern fashion and lifestyle store"
-            />
-            <div className="hero-image-label">
-              <span>THE NOVA EDIT</span>
-              <strong>Simple. Better. Everyday.</strong>
-            </div>
-          </div>
-        </section>
-
-        <section className="benefits">
+      <main className="wrap">
+        <section className="hero">
           <div>
-            <span>✧</span>
-            <p><strong>Thoughtful quality</strong><small>Selected with care</small></p>
-          </div>
-          <div>
-            <span>↗</span>
-            <p><strong>Fast delivery</strong><small>Right to your door</small></p>
-          </div>
-          <div>
-            <span>♡</span>
-            <p><strong>Easy returns</strong><small>Shop with confidence</small></p>
-          </div>
-          <div>
-            <span>✓</span>
-            <p><strong>Secure shopping</strong><small>Your trust matters</small></p>
-          </div>
-        </section>
-
-        <section className="shop-section" id="shop">
-          <div className="section-heading">
-            <div>
-              <p className="eyebrow">MADE FOR EVERY DAY</p>
-              <h2>Explore our collection<span>.</span></h2>
-              <p className="section-subtitle">
-                Good finds. Great design. Just for you.
-              </p>
-            </div>
-
-            <span className="product-total">
-              {loadingProducts || searchLoading ? "SEARCHING..." : `${filteredProducts.length} PRODUCTS`}
-            </span>
-          </div>
-
-          <div className="shop-controls">
-            <div className="category-list">
-              {categories.map((item) => (
-                <button
-                  key={item}
-                  className={category === item ? "category active" : "category"}
-                  onClick={() => setCategory(item)}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-            <span className="sort-label">CURATED FOR YOU ↘</span>
-          </div>
-
-          <div className="product-grid">
-            {filteredProducts.map((product) => (
-              <article className="product-card" key={product.id}>
-                <div className="product-image">
-                  <img
-                    src={product.image}
-                    alt={product.name}
-                    loading="lazy"
-                  />
-                  {product.tag && (
-                    <span className="product-tag">{product.tag}</span>
-                  )}
-                  <button
-                    className="quick-add"
-                    onClick={() => addToCart(product)}
-                  >
-                    + Add to bag
-                  </button>
-                </div>
-
-                <div className="product-info">
-                  <div className="product-category">{product.category}</div>
-                  <h3>{product.name}</h3>
-                  <div className="product-bottom">
-                    <div>
-                      <strong>${product.price.toFixed(2)}</strong>{" "}
-                      {product.oldPrice > product.price && (
-                        <del>${product.oldPrice.toFixed(2)}</del>
-                      )}
-                    </div>
-                    <span className="rating">★ {product.rating}</span>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-
-          {filteredProducts.length === 0 && (
-            <div className="empty-search">
-              No products found. Try another search.
-            </div>
-          )}
-        </section>
-
-        <section className="story-section" id="story">
-          <div className="story-image">
-            <img
-              src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1100"
-              alt="Carefully curated everyday fashion"
-              loading="lazy"
-            />
-          </div>
-
-          <div className="story-content">
-            <p className="eyebrow">A LITTLE ABOUT NOVA</p>
-            <h2>
-              Less noise.
-              <br />
-              <em>More good things.</em>
-            </h2>
+            <h1>Discover your next favourite.</h1>
             <p>
-              We believe the best things in life are the ones you reach for
-              every day. NOVA brings together useful, thoughtful and
-              beautifully designed essentials.
+              Explore thoughtfully selected technology, fashion and everyday
+              essentials at NOVA STORE.
             </p>
-            <a href="#shop" className="text-link">
-              Discover the collection →
-            </a>
+            <button className="btn" onClick={() =>
+              document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" })
+            }>
+              Explore collection
+            </button>
           </div>
+          <div className="hero-symbol">✦</div>
         </section>
 
-        <section className="newsletter">
-          <p className="eyebrow">STAY IN THE LOOP</p>
-          <h2>Good things are on the way.</h2>
-          <p>New arrivals, fresh finds and a little inspiration. No noise.</p>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              alert("Thanks for joining NOVA!");
-            }}
-          >
-            <input type="email" placeholder="Your email address" required />
-            <button type="submit">Join us →</button>
-          </form>
-        </section>
-      </main>
+        {message && <div className="message">{message}</div>}
+        {error && <div className="message error">{error}</div>}
 
-      <footer className="footer">
-        <a className="logo" href="#home">
-          NOVA<span>.</span>
-        </a>
-        <p>Thoughtful finds for everyday life.</p>
-        <span>© 2026 NOVA STORE. DEMO STOREFRONT.</span>
-      </footer>
+        {!user && (
+          <section className="auth" id="login">
+            <h2>Welcome back</h2>
+            <p>Sign in with your NOVA Cognito account to use your cart and checkout.</p>
 
-      {authOpen && (
-        <AuthPanel
-          onClose={() => setAuthOpen(false)}
-          onAuthenticated={({ email, accessToken: token }) => {
-            setAuthUser({ email });
-            setAccessToken(token);
-            setAuthOpen(false);
-          }}
-        />
-      )}
+            <form onSubmit={handleLogin}>
+              <label>Email / username</label>
+              <input
+                className="field"
+                type="text"
+                autoComplete="username"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
 
-      {cartOpen && (
-        <div
-          className="drawer-overlay"
-          onClick={() => setCartOpen(false)}
-        >
-          <aside
-            className="cart-drawer"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="drawer-header">
-              <div>
-                <p className="eyebrow">YOUR SELECTION</p>
-                <h2>Your bag ({cartCount})</h2>
+              <label>Password</label>
+              <input
+                className="field"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+
+              <button className="btn" style={{ width: "100%" }} disabled={busy}>
+                {busy ? "Signing in..." : "Sign in"}
+              </button>
+            </form>
+
+            <small>
+              Your existing Cognito user account is used. New registration is
+              not enabled in this screen.
+            </small>
+          </section>
+        )}
+
+        {user && (
+          <div className="panel row">
+            <div>
+              <strong>Signed in</strong>
+              <div style={{ color: "#7b8495", fontSize: 13 }}>
+                {user.signInDetails?.loginId || user.username}
               </div>
-              <button
-                className="close-button"
-                onClick={() => setCartOpen(false)}
-              >
-                ✕
+            </div>
+            <button className="btn light" onClick={() => loadCart()}>
+              Refresh cart
+            </button>
+          </div>
+        )}
+
+        {showCart && user && (
+          <section className="panel">
+            <div className="row">
+              <h2>Your shopping bag</h2>
+              <button className="btn light" onClick={() => setShowCart(false)}>
+                Close
               </button>
             </div>
 
-            {cart.length === 0 ? (
-              <div className="empty-cart">
-                <span>♡</span>
-                <h3>Your bag is waiting.</h3>
-                <p>Find something you'll love.</p>
-                <button
-                  className="primary-button"
-                  onClick={() => setCartOpen(false)}
-                >
-                  Explore products →
-                </button>
-              </div>
-            ) : (
-              <>
-                <div className="cart-items">
-                  {cart.map((item) => (
-                    <div className="cart-item" key={item.id}>
-                      <img src={item.image} alt={item.name} />
+            {!cart.length && <p>Your cart is empty.</p>}
 
-                      <div className="cart-item-info">
-                        <h3>{item.name}</h3>
-                        <strong>
-                          ${(item.price * item.quantity).toFixed(2)}
-                        </strong>
+            {cart.map((item, i) => {
+              const id = String(item.productId || item.id || i);
+              const product = products.find((p) => p.id === id) || item;
+              const itemPrice = Number(
+                item.price ?? item.product?.price ?? product.price ?? 0
+              );
 
-                        <div className="quantity-control">
-                          <button
-                            onClick={() => updateQuantity(item.id, -1)}
-                            aria-label="Decrease quantity"
-                          >
-                            −
-                          </button>
-                          <span>{item.quantity}</span>
-                          <button
-                            onClick={() => updateQuantity(item.id, 1)}
-                            aria-label="Increase quantity"
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
+              return (
+                <div className="cartitem" key={id}>
+                  <img
+                    src={product.image || productImage(product)}
+                    alt={product.name || "Product"}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = DEFAULT_IMAGE;
+                    }}
+                  />
 
-                      <button
-                        className="remove-item"
-                        onClick={() =>
-                          updateQuantity(item.id, -item.quantity)
-                        }
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="cart-summary">
                   <div>
-                    <span>Subtotal</span>
-                    <strong>${cartTotal.toFixed(2)}</strong>
+                    <strong>{product.name || item.name || "Product"}</strong>
+                    <div>₹{itemPrice.toLocaleString("en-IN")}</div>
+
+                    <button className="btn light" disabled={busy}
+                      onClick={() => changeQuantity(item, -1)}>
+                      -
+                    </button>
+                    <span style={{ padding: "0 12px" }}>
+                      {item.quantity || 1}
+                    </span>
+                    <button className="btn light" disabled={busy}
+                      onClick={() => changeQuantity(item, 1)}>
+                      +
+                    </button>
                   </div>
-                  <small>Shipping and taxes calculated at checkout.</small>
-                  <button className="checkout-button" onClick={checkout}>
-                    Continue to checkout →
+
+                  <button className="btn dark" disabled={busy}
+                    onClick={() => removeProduct(id)}>
+                    Remove
                   </button>
                 </div>
+              );
+            })}
+
+            {cart.length > 0 && (
+              <>
+                <label>Customer name</label>
+                <input
+                  className="field"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="Enter your full name"
+                />
+
+                <div className="row">
+                  <h3>Estimated total: ₹{total.toLocaleString("en-IN")}</h3>
+                  <button className="btn" disabled={busy} onClick={checkout}>
+                    {busy ? "Placing order..." : "Place order"}
+                  </button>
+                </div>
+
+                <small>
+                  Payment gateway is not connected. This submits an order to
+                  the backend; it does not charge a payment method.
+                </small>
               </>
             )}
-          </aside>
-        </div>
-      )}
-    </div>
+          </section>
+        )}
+
+        <section id="catalog">
+          <div className="toolbar">
+            <div>
+              <h2 style={{ margin: "0 0 5px" }}>Our collection</h2>
+              <span style={{ color: "#7b8495" }}>
+                {visibleProducts.length} products
+              </span>
+            </div>
+            <input
+              className="search"
+              placeholder="Search products..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+
+          {loading ? (
+            <div className="panel">Loading products...</div>
+          ) : visibleProducts.length === 0 ? (
+            <div className="panel">No products found.</div>
+          ) : (
+            <div className="grid">
+              {visibleProducts.map((product) => (
+                <article className="card" key={product.id}>
+                  <div className="photo">
+                    <img
+                      src={product.image || productImage(product)}
+                      alt={product.name}
+                      loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.onerror = null;
+                        e.currentTarget.src = DEFAULT_IMAGE;
+                      }}
+                    />
+                  </div>
+
+                  <div className="cardbody">
+                    <h3>{product.name}</h3>
+                    <div className="desc">
+                      {product.description || product.category || "Selected by NOVA STORE"}
+                    </div>
+                    <div className="price">
+                      ₹{Number(product.price || 0).toLocaleString("en-IN")}
+                      {product.oldPrice ? (
+                        <small> ₹{Number(product.oldPrice).toLocaleString("en-IN")}</small>
+                      ) : null}
+                    </div>
+                    <button className="btn" disabled={busy}
+                      onClick={() => addProduct(product)}>
+                      Add to bag
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
+
+      <footer>NOVA STORE · Serverless E-Commerce · AWS</footer>
+    </>
   );
 }
-
-export default App;

@@ -1,104 +1,87 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
+import { fetchAuthSession } from "aws-amplify/auth";
 
-async function request(endpoint, options = {}, accessToken = null) {
-  if (!API_BASE_URL) {
-    throw new Error("Backend API is not configured yet.");
-  }
+const BASE = (
+  import.meta.env.VITE_API_BASE_URL ||
+  "https://1som33spbc.execute-api.us-east-1.amazonaws.com"
+).replace(/\/$/, "");
 
+async function request(path, options = {}, token = null) {
   const headers = {
     "Content-Type": "application/json",
-    ...options.headers,
+    ...(options.headers || {}),
   };
 
-  // Protected API requests must include a Cognito JWT.
-  if (accessToken) {
-    headers.Authorization = `Bearer ${accessToken}`;
+  if (token) {
+    try {
+      const session = await fetchAuthSession({ forceRefresh: true });
+      const fresh = session.tokens?.idToken?.toString();
+      headers.Authorization = `Bearer ${fresh || token}`;
+    } catch {
+      headers.Authorization = `Bearer ${token}`;
+    }
   }
 
-  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+  const response = await fetch(BASE + path, {
     ...options,
     headers,
   });
 
-  const data = await response.json().catch(() => ({}));
+  const raw = await response.text();
+  let data = {};
+  try {
+    data = raw ? JSON.parse(raw) : {};
+  } catch {
+    data = { message: raw };
+  }
 
   if (!response.ok) {
-    throw new Error(data.message || `API request failed: ${response.status}`);
+    throw new Error(
+      data.message ||
+      (response.status === 401
+        ? "Your login is not authorized. Please sign in again."
+        : `API error ${response.status}`)
+    );
   }
 
   return data;
 }
 
 export const api = {
-  // Public product APIs
-  getProducts() {
-    return request("/products");
-  },
+  getProducts: () => request("/products"),
 
-  getProduct(productId) {
-    return request(`/products/${encodeURIComponent(productId)}`);
-  },
+  getProduct: id =>
+    request(`/products/${encodeURIComponent(id)}`),
 
-  // Protected cart APIs
-  // accessToken must be the authenticated Cognito JWT.
-  getCart(accessToken) {
-    return request("/cart", {}, accessToken);
-  },
+  searchProducts: query =>
+    request(`/search?q=${encodeURIComponent(query || "")}`),
 
-  addToCart(accessToken, productId, quantity = 1) {
-    return request(
-      "/cart",
-      {
-        method: "POST",
-        body: JSON.stringify({ productId, quantity }),
-      },
-      accessToken
-    );
-  },
+  getCart: token => request("/cart", {}, token),
 
-  updateCartItem(accessToken, productId, quantity) {
-    return request(
-      `/cart/${encodeURIComponent(productId)}`,
-      {
-        method: "PUT",
-        body: JSON.stringify({ quantity }),
-      },
-      accessToken
-    );
-  },
+  addToCart: (token, productId, quantity = 1) =>
+    request("/cart", {
+      method: "POST",
+      body: JSON.stringify({ productId, quantity }),
+    }, token),
 
-  removeCartItem(accessToken, productId) {
-    return request(
-      `/cart/${encodeURIComponent(productId)}`,
-      { method: "DELETE" },
-      accessToken
-    );
-  },
+  updateCartItem: (token, productId, quantity) =>
+    request(`/cart/${encodeURIComponent(productId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ quantity }),
+    }, token),
 
-  // Protected order API
-  createOrder(orderDetails, accessToken) {
-    return request(
-      "/orders",
-      {
-        method: "POST",
-        body: JSON.stringify(orderDetails),
-      },
-      accessToken
-    );
-  },
+  removeCartItem: (token, productId) =>
+    request(`/cart/${encodeURIComponent(productId)}`, {
+      method: "DELETE",
+    }, token),
 
-  // Public OpenSearch API
-  searchProducts(query = "", category = "All", page = 1, limit = 12) {
-    const params = new URLSearchParams({
-      q: query,
-      page: String(page),
-      limit: String(limit),
-    });
+  deleteCartItem: (token, productId) =>
+    request(`/cart/${encodeURIComponent(productId)}`, {
+      method: "DELETE",
+    }, token),
 
-    if (category && category !== "All") {
-      params.set("category", category);
-    }
-
-    return request(`/search?${params.toString()}`);
-  },
+  createOrder: (order, token) =>
+    request("/orders", {
+      method: "POST",
+      body: JSON.stringify(order),
+    }, token),
 };
