@@ -4,6 +4,7 @@ const {
   BatchGetCommand,
   GetCommand,
   PutCommand,
+  ScanCommand,
 } = require("@aws-sdk/lib-dynamodb");
 
 const {
@@ -11,8 +12,8 @@ const {
   SendMessageCommand,
 } = require("@aws-sdk/client-sqs");
 
-const dynamodb = require("../shared/dynamodb");
-const response = require("../shared/response");
+const dynamodb = require("./shared/dynamodb");
+const response = require("./shared/response");
 
 const PRODUCTS_TABLE = process.env.PRODUCTS_TABLE;
 const ORDERS_TABLE = process.env.ORDERS_TABLE;
@@ -101,6 +102,38 @@ exports.handler = async (event) => {
       return response(401, {
         success: false,
         message: "Authentication required",
+      });
+    }
+
+    // List orders belonging to the authenticated user.
+    if (method === "GET" && !event.pathParameters?.orderId) {
+      let items = [];
+      let lastKey;
+
+      do {
+        const result = await dynamodb.send(
+          new ScanCommand({
+            TableName: ORDERS_TABLE,
+            FilterExpression: "userId = :userId",
+            ExpressionAttributeValues: {
+              ":userId": userId,
+            },
+            ExclusiveStartKey: lastKey,
+          })
+        );
+
+        items.push(...(result.Items || []));
+        lastKey = result.LastEvaluatedKey;
+      } while (lastKey);
+
+      items.sort((a, b) =>
+        String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+      );
+
+      return response(200, {
+        success: true,
+        orders: items,
+        count: items.length,
       });
     }
 

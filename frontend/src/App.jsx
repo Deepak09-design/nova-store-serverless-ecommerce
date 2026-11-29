@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  signIn, signOut, getCurrentUser, fetchAuthSession
+  signIn, signOut, getCurrentUser, fetchAuthSession,
+  signUp, confirmSignUp, resendSignUpCode
 } from "aws-amplify/auth";
 import { api } from "./api";
 
@@ -219,6 +220,10 @@ export default function App() {
   const [message,setMessage] = useState("");
   const [error,setError] = useState("");
   const [showCart,setShowCart] = useState(false);
+  const [authMode,setAuthMode] = useState("login");
+  const [confirmationCode,setConfirmationCode] = useState("");
+  const [registrationName,setRegistrationName] = useState("");
+
 
   async function refreshToken(){
     const session = await fetchAuthSession();
@@ -275,6 +280,46 @@ export default function App() {
 
   const categories=["All",...new Set(products.map(p=>p.category).filter(Boolean))];
   const cartCount=cart.reduce((s,i)=>s+Number(i.quantity||1),0);
+
+
+  async function handleRegister(e){
+    e.preventDefault();setBusy(true);setError("");setMessage("");
+    try{
+      const cleanEmail=email.trim().toLowerCase();
+      await signUp({
+        username:cleanEmail,
+        password,
+        options:{userAttributes:{email:cleanEmail,name:registrationName.trim()}}
+      });
+      setAuthMode("confirm");
+      setMessage("Account created. Check your email for the verification code.");
+      setPassword("");
+    }catch(err){setError(err.message||"Registration failed.");}
+    finally{setBusy(false);}
+  }
+
+  async function handleConfirm(e){
+    e.preventDefault();setBusy(true);setError("");setMessage("");
+    try{
+      await confirmSignUp({
+        username:email.trim().toLowerCase(),
+        confirmationCode:confirmationCode.trim()
+      });
+      setAuthMode("login");
+      setConfirmationCode("");
+      setMessage("Email verified. Please sign in.");
+    }catch(err){setError(err.message||"Verification failed.");}
+    finally{setBusy(false);}
+  }
+
+  async function handleResendCode(){
+    setBusy(true);setError("");setMessage("");
+    try{
+      await resendSignUpCode({username:email.trim().toLowerCase()});
+      setMessage("Verification code sent again.");
+    }catch(err){setError(err.message||"Resending code failed.");}
+    finally{setBusy(false);}
+  }
 
   async function handleLogin(e){
     e.preventDefault();setBusy(true);setError("");
@@ -410,16 +455,73 @@ export default function App() {
         {!user&&(
           <section className="auth" id="login">
             <div className="eyebrow">YOUR NOVA ACCOUNT</div>
-            <h2>Welcome back.</h2>
-            <p>Sign in to save your bag and enjoy your shopping experience.</p>
-            <form onSubmit={handleLogin}>
-              <label>Email / username</label>
-              <input className="field" value={email} onChange={e=>setEmail(e.target.value)} autoComplete="username" required/>
-              <label>Password</label>
-              <input className="field" type="password" value={password} onChange={e=>setPassword(e.target.value)} autoComplete="current-password" required/>
-              <button className="btn" disabled={busy}>{busy?"Signing in...":"Sign in to NOVA"}</button>
-            </form>
-            <small>Your existing Cognito account is used. Registration is not enabled on this screen.</small>
+
+            {authMode==="confirm" ? (
+              <>
+                <h2>Verify your email.</h2>
+                <p>Enter the code sent to {email}.</p>
+                <form onSubmit={handleConfirm}>
+                  <label>Verification code</label>
+                  <input className="field" value={confirmationCode}
+                    onChange={e=>setConfirmationCode(e.target.value)}
+                    autoComplete="one-time-code" required/>
+                  <button className="btn" disabled={busy}>
+                    {busy?"Verifying...":"Verify email"}
+                  </button>
+                </form>
+                <button type="button" className="btn light"
+                  disabled={busy} onClick={handleResendCode}>Resend code</button>
+                <button type="button" className="btn light"
+                  onClick={()=>setAuthMode("login")}>Back to sign in</button>
+              </>
+            ) : authMode==="register" ? (
+              <>
+                <h2>Create your account.</h2>
+                <p>Join NOVA STORE.</p>
+                <form onSubmit={handleRegister}>
+                  <label>Full name</label>
+                  <input className="field" value={registrationName}
+                    onChange={e=>setRegistrationName(e.target.value)}
+                    autoComplete="name" required/>
+                  <label>Email address</label>
+                  <input className="field" type="email" value={email}
+                    onChange={e=>setEmail(e.target.value)}
+                    autoComplete="email" required/>
+                  <label>Password</label>
+                  <input className="field" type="password" value={password}
+                    onChange={e=>setPassword(e.target.value)}
+                    autoComplete="new-password" minLength={8} required/>
+                  <small>Use at least 8 characters, including uppercase, lowercase and a number.</small>
+                  <button className="btn" disabled={busy}>
+                    {busy?"Creating...":"Create account"}
+                  </button>
+                </form>
+                <button type="button" className="btn light"
+                  onClick={()=>setAuthMode("login")}>Already registered? Sign in</button>
+              </>
+            ) : (
+              <>
+                <h2>Welcome back.</h2>
+                <p>Sign in to save your bag and enjoy your shopping experience.</p>
+                <form onSubmit={handleLogin}>
+                  <label>Email address</label>
+                  <input className="field" type="email" value={email}
+                    onChange={e=>setEmail(e.target.value)}
+                    autoComplete="username" required/>
+                  <label>Password</label>
+                  <input className="field" type="password" value={password}
+                    onChange={e=>setPassword(e.target.value)}
+                    autoComplete="current-password" required/>
+                  <button className="btn" disabled={busy}>
+                    {busy?"Signing in...":"Sign in to NOVA"}
+                  </button>
+                </form>
+                <button type="button" className="btn light"
+                  onClick={()=>{setAuthMode("register");setError("");setMessage("");}}>
+                  Create a new account
+                </button>
+              </>
+            )}
           </section>
         )}
 

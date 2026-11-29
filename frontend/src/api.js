@@ -21,14 +21,10 @@ async function request(path, options = {}, token = null) {
     }
   }
 
-  const response = await fetch(BASE + path, {
-    ...options,
-    headers,
-  });
-
+  const response = await fetch(BASE + path, { ...options, headers });
   const raw = await response.text();
-  let data = {};
 
+  let data = {};
   try {
     data = raw ? JSON.parse(raw) : {};
   } catch {
@@ -49,7 +45,6 @@ async function request(path, options = {}, token = null) {
 
 export const api = {
   getProducts: () => request("/products"),
-
   getProduct: id => request(`/products/${encodeURIComponent(id)}`),
 
   searchProducts: async query => {
@@ -93,4 +88,9 @@ export const api = {
       method: "POST",
       body: JSON.stringify(order),
     }, token),
+
+  getOrders: token => request("/orders", {}, token),
+
+  getOrder: (token, orderId) =>
+    request(`/orders/${encodeURIComponent(orderId)}`, {}, token),
 };
