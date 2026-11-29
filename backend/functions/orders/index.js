@@ -108,13 +108,41 @@ exports.handler = async (event) => {
     if (method === "GET") {
       const orderId = event.pathParameters?.orderId;
 
+      // GET /orders: return only orders owned by this Cognito user.
       if (!orderId) {
-        return response(400, {
-          success: false,
-          message: "orderId is required",
+        let items = [];
+        let lastKey;
+
+        do {
+          const result = await dynamodb.send(
+            new ScanCommand({
+              TableName: ORDERS_TABLE,
+              FilterExpression: "#uid = :uid",
+              ExpressionAttributeNames: {
+                "#uid": "userId",
+              },
+              ExpressionAttributeValues: {
+                ":uid": userId,
+              },
+              ExclusiveStartKey: lastKey,
+            })
+          );
+
+          items.push(...(result.Items || []));
+          lastKey = result.LastEvaluatedKey;
+        } while (lastKey);
+
+        items.sort((a, b) =>
+          String(b.createdAt || "").localeCompare(String(a.createdAt || ""))
+        );
+
+        return response(200, {
+          success: true,
+          orders: items,
         });
       }
 
+      // GET /orders/{orderId}: return an individual owned order.
       const result = await dynamodb.send(
         new GetCommand({
           TableName: ORDERS_TABLE,

@@ -4,9 +4,9 @@ const {
   DeleteCommand,
 } = require("@aws-sdk/lib-dynamodb");
 
-const dynamodb = require("../shared/dynamodb");
-const response = require("../shared/response");
-const { publishCartEvent } = require("../shared/events");
+const dynamodb = require("./shared/dynamodb");
+const response = require("./shared/response");
+const { publishCartEvent } = require("./shared/events");
 
 const CART_TABLE = process.env.CART_TABLE;
 

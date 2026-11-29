@@ -1,0 +1,4 @@
+{
+  "source": ["nova.store"],
+  "detail-type": ["Order Created"]
+}
