@@ -1,9 +1,0 @@
-{
-    "Summary": {
-        "Name": "NOVA-CloudFront-WAF",
-        "Id": "f2c87d7c-e20a-46ff-b656-6abfd3760c88",
-        "Description": "NOVA Store CloudFront protection",
-        "LockToken": "832ace55-5389-4375-be6a-a3a43b71a43f",
-        "ARN": "arn:aws:wafv2:us-east-1:744672512350:global/webacl/NOVA-CloudFront-WAF/f2c87d7c-e20a-46ff-b656-6abfd3760c88"
-    }
-}
