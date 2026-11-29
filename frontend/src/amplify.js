@@ -3,8 +3,8 @@ import { Amplify } from "aws-amplify";
 const cognitoConfig = {
   Auth: {
     Cognito: {
-      userPoolId: import.meta.env.VITE_COGNITO_USER_POOL_ID || "",
-      userPoolClientId: import.meta.env.VITE_COGNITO_CLIENT_ID || "",
+      userPoolId: import.meta.env.VITE_COGNITO_USER_POOL_ID,
+      userPoolClientId: import.meta.env.VITE_COGNITO_CLIENT_ID,
       loginWith: {
         email: true,
       },
@@ -12,12 +12,9 @@ const cognitoConfig = {
   },
 };
 
-const cognitoConfigured =
-  Boolean(cognitoConfig.Auth.Cognito.userPoolId) &&
-  Boolean(cognitoConfig.Auth.Cognito.userPoolClientId);
+Amplify.configure(cognitoConfig);
 
-if (cognitoConfigured) {
-  Amplify.configure(cognitoConfig);
-}
-
-export { cognitoConfigured };
+export const cognitoConfigured = Boolean(
+  cognitoConfig.Auth.Cognito.userPoolId &&
+  cognitoConfig.Auth.Cognito.userPoolClientId
+);

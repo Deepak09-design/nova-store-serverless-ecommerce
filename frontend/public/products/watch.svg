@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+<rect width="600" height="600" rx="30" fill="#f3f0e7"/>
+<ellipse cx="300" cy="500" rx="180" ry="28" fill="#d8d3c7"/>
+<rect x="235" y="85" width="130" height="430" rx="55" fill="#59645e"/><rect x="180" y="165" width="240" height="270" rx="55" fill="#242d29"/><rect x="198" y="185" width="204" height="230" rx="40" fill="#101815"/><circle cx="300" cy="300" r="85" fill="#8fb59b"/><circle cx="300" cy="300" r="70" fill="#263b31"/><path d="M300 235 V300 L355 330" fill="none" stroke="#f4e6c5" stroke-width="12" stroke-linecap="round"/>
+<text x="300" y="550" font-family="Arial,sans-serif" font-size="25" font-weight="bold" text-anchor="middle" fill="#26372d">Classic Smart Watch</text>
+</svg>

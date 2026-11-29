@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+<rect width="600" height="600" rx="30" fill="#f3f0e7"/>
+<ellipse cx="300" cy="500" rx="180" ry="28" fill="#d8d3c7"/>
+<rect x="195" y="120" width="210" height="370" rx="45" fill="#424d46"/><rect x="215" y="145" width="170" height="320" rx="32" fill="#657269"/><rect x="260" y="200" width="80" height="90" rx="18" fill="#26322c"/><text x="300" y="260" font-size="55" text-anchor="middle" fill="#a8c5ad" font-family="Arial">N</text><rect x="265" y="360" width="70" height="12" rx="6" fill="#d2dfd4"/><circle cx="300" cy="410" r="12" fill="#a8c5ad"/>
+<text x="300" y="550" font-family="Arial,sans-serif" font-size="25" font-weight="bold" text-anchor="middle" fill="#26372d">Portable Power Bank</text>
+</svg>

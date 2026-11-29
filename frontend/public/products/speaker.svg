@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+<rect width="600" height="600" rx="30" fill="#f3f0e7"/>
+<ellipse cx="300" cy="500" rx="180" ry="28" fill="#d8d3c7"/>
+<rect x="115" y="220" width="370" height="190" rx="95" fill="#303a35"/><rect x="135" y="240" width="330" height="150" rx="75" fill="#46534c"/><circle cx="210" cy="315" r="62" fill="#242b27"/><circle cx="210" cy="315" r="45" fill="#66746b"/><circle cx="390" cy="315" r="62" fill="#242b27"/><circle cx="390" cy="315" r="45" fill="#66746b"/><g fill="#a7b2aa"><circle cx="280" cy="300" r="5"/><circle cx="300" cy="300" r="5"/><circle cx="320" cy="300" r="5"/><circle cx="280" cy="320" r="5"/><circle cx="300" cy="320" r="5"/><circle cx="320" cy="320" r="5"/></g>
+<text x="300" y="550" font-family="Arial,sans-serif" font-size="25" font-weight="bold" text-anchor="middle" fill="#26372d">Portable Bluetooth Speaker</text>
+</svg>

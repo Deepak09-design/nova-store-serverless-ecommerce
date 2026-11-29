@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+<rect width="600" height="600" rx="30" fill="#f3f0e7"/>
+<ellipse cx="300" cy="500" rx="180" ry="28" fill="#d8d3c7"/>
+<rect x="150" y="230" width="300" height="150" rx="35" fill="#68746b"/><rect x="175" y="250" width="250" height="110" rx="25" fill="#424d46"/><rect x="200" y="285" width="55" height="30" rx="6" fill="#b9c3ba"/><rect x="275" y="285" width="55" height="30" rx="6" fill="#b9c3ba"/><rect x="350" y="285" width="55" height="30" rx="6" fill="#b9c3ba"/><path d="M300 380 V440" stroke="#454f48" stroke-width="20"/><rect x="270" y="435" width="60" height="35" rx="12" fill="#454f48"/>
+<text x="300" y="550" font-family="Arial,sans-serif" font-size="25" font-weight="bold" text-anchor="middle" fill="#26372d">Multiport USB-C Hub</text>
+</svg>

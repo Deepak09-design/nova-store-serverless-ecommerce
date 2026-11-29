@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+<rect width="600" height="600" rx="30" fill="#f3f0e7"/>
+<ellipse cx="300" cy="500" rx="180" ry="28" fill="#d8d3c7"/>
+<path d="M220 180 Q220 110 300 110 Q380 110 380 180 L430 220 Q460 250 460 300 V440 Q460 470 430 470 H170 Q140 470 140 440 V300 Q140 250 170 220 Z" fill="#58655d"/><path d="M220 185 Q220 145 300 145 Q380 145 380 185" fill="none" stroke="#303a34" stroke-width="25"/><rect x="185" y="285" width="230" height="145" rx="30" fill="#36423a"/><rect x="210" y="310" width="180" height="95" rx="20" fill="#6d796f"/><path d="M180 230 Q110 300 130 430" fill="none" stroke="#303a34" stroke-width="30" stroke-linecap="round"/><path d="M420 230 Q490 300 470 430" fill="none" stroke="#303a34" stroke-width="30" stroke-linecap="round"/>
+<text x="300" y="550" font-family="Arial,sans-serif" font-size="25" font-weight="bold" text-anchor="middle" fill="#26372d">Urban Travel Backpack</text>
+</svg>

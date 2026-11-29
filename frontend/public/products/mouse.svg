@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+<rect width="600" height="600" rx="30" fill="#f3f0e7"/>
+<ellipse cx="300" cy="500" rx="180" ry="28" fill="#d8d3c7"/>
+<path d="M300 135 Q170 135 165 280 Q155 430 300 470 Q445 430 435 280 Q430 135 300 135 Z" fill="#303b35"/><path d="M300 135 V250" stroke="#859187" stroke-width="8"/><rect x="270" y="175" width="60" height="90" rx="30" fill="#536057"/><rect x="285" y="185" width="30" height="55" rx="15" fill="#b0bcae"/><path d="M190 320 Q300 360 410 320" fill="none" stroke="#647269" stroke-width="6"/>
+<text x="300" y="550" font-family="Arial,sans-serif" font-size="25" font-weight="bold" text-anchor="middle" fill="#26372d">Precision Gaming Mouse</text>
+</svg>

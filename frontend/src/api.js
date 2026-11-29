@@ -2,7 +2,7 @@ import { fetchAuthSession } from "aws-amplify/auth";
 
 const BASE = (
   import.meta.env.VITE_API_BASE_URL ||
-  "https://1som33spbc.execute-api.us-east-1.amazonaws.com"
+  "https://199cckssc8.execute-api.us-east-1.amazonaws.com"
 ).replace(/\/$/, "");
 
 async function request(path, options = {}, token = null) {
@@ -28,6 +28,7 @@ async function request(path, options = {}, token = null) {
 
   const raw = await response.text();
   let data = {};
+
   try {
     data = raw ? JSON.parse(raw) : {};
   } catch {
@@ -49,11 +50,19 @@ async function request(path, options = {}, token = null) {
 export const api = {
   getProducts: () => request("/products"),
 
-  getProduct: id =>
-    request(`/products/${encodeURIComponent(id)}`),
+  getProduct: id => request(`/products/${encodeURIComponent(id)}`),
 
-  searchProducts: query =>
-    request(`/search?q=${encodeURIComponent(query || "")}`),
+  searchProducts: async query => {
+    const products = await request("/products");
+    const list = Array.isArray(products) ? products : products.products || [];
+    const q = (query || "").toLowerCase();
+
+    return list.filter(p =>
+      [p.name, p.title, p.description, p.category]
+        .filter(Boolean)
+        .some(v => String(v).toLowerCase().includes(q))
+    );
+  },
 
   getCart: token => request("/cart", {}, token),
 

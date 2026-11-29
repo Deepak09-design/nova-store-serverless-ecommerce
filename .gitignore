@@ -34,3 +34,27 @@ terraform/*.tfplan
 
 # Root generated packages
 node_modules/
+
+# NOVA Store deployment/config backups
+backup-before-final/
+frontend/src/*.backup
+frontend/src/*.before-name-fix
+frontend/src/*.design-backup
+api-config.txt
+deployment-details.txt
+website-details.txt
+nova-store-bucket.txt
+env-*.json
+cloudfront-config.json
+cloudfront-before-waf.json
+nova-store-distribution.json
+nova-store-cloudfront-result.json
+nova-store-oac.json
+nova-store-bucket-policy.json
+bucket-policy.json
+oac.json
+lambda-policy.json
+lambda-trust.json
+products-seed.json
+terraform/*.plan
+fix_catalog.py

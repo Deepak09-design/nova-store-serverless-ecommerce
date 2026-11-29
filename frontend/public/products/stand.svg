@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+<rect width="600" height="600" rx="30" fill="#f3f0e7"/>
+<ellipse cx="300" cy="500" rx="180" ry="28" fill="#d8d3c7"/>
+<rect x="235" y="130" width="130" height="250" rx="25" fill="#313c35"/><rect x="250" y="150" width="100" height="210" rx="15" fill="#9aafa0"/><circle cx="300" cy="335" r="8" fill="#354039"/><path d="M300 380 L260 440 H340 Z" fill="#59675e"/><rect x="200" y="440" width="200" height="30" rx="15" fill="#303a34"/>
+<text x="300" y="550" font-family="Arial,sans-serif" font-size="25" font-weight="bold" text-anchor="middle" fill="#26372d">Smartphone Stand</text>
+</svg>
