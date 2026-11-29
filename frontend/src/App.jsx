@@ -223,6 +223,8 @@ export default function App() {
   const [authMode,setAuthMode] = useState("login");
   const [confirmationCode,setConfirmationCode] = useState("");
   const [registrationName,setRegistrationName] = useState("");
+  const [orders,setOrders] = useState([]);
+  const [ordersLoading,setOrdersLoading] = useState(false);
 
 
   async function refreshToken(){
@@ -260,12 +262,25 @@ export default function App() {
     }
   }
 
+  async function loadOrders(currentToken=token){
+    if(!currentToken)return;
+    setOrdersLoading(true);
+    try{
+      const result=await api.getOrders(currentToken);
+      setOrders(result.orders || result.items || []);
+    }catch(e){
+      setError("Orders: "+e.message);
+    }finally{
+      setOrdersLoading(false);
+    }
+  }
+
   useEffect(()=>{
     loadProducts();
     getCurrentUser().then(async current=>{
       setUser(current);
       const t=await refreshToken();
-      if(t)loadCart(t);
+      if(t){loadCart(t);loadOrders(t);}
     }).catch(()=>{setUser(null);setToken(null);});
   },[]);
 
@@ -328,7 +343,7 @@ export default function App() {
       const current=await getCurrentUser();
       setUser(current);
       const t=await refreshToken();
-      if(t)await loadCart(t);
+      if(t){await loadCart(t);await loadOrders(t);}
       setMessage("Welcome to NOVA STORE!");
       setPassword("");
     }catch(e){setError(e.message||"Sign in failed");}
@@ -385,13 +400,30 @@ export default function App() {
       },token);
       for(const item of cart)await api.removeCartItem(token,String(item.productId||item.id));
       await loadCart(token);
-      setMessage("Order placed successfully!");
+      await loadOrders(token);
+      setMessage("Order placed successfully! Your order is pending processing.");
       setShowCart(false);
     }catch(e){setError("Checkout failed: "+e.message);}
     finally{setBusy(false);}
   }
 
-  const total=cart.reduce((s,i)=>s+Number(i.price||i.product?.price||0)*Number(i.quantity||1),0);
+  const cartWithProducts=cart.map(item=>{
+    const id=String(item.productId||item.id||"");
+    const product=products.find(p=>String(p.id||p.productId)===id)||{};
+    const price=Number(product.price??item.price??item.product?.price??0);
+    return {
+      ...item,
+      productId:id,
+      product,
+      name:product.name||item.name||item.product?.name||"NOVA Product",
+      image:product.image||productImage(product),
+      price
+    };
+  });
+
+  const total=cartWithProducts.reduce(
+    (sum,item)=>sum+item.price*Number(item.quantity||1),0
+  );
 
   return (
     <>
@@ -536,14 +568,13 @@ export default function App() {
           <section className="panel">
             <div className="row"><h2>Your shopping bag</h2><button className="btn light" onClick={()=>setShowCart(false)}>Close</button></div>
             {!cart.length&&<p>Your bag is empty.</p>}
-            {cart.map((item,i)=>{
-              const id=String(item.productId||item.id||i);
-              const p=products.find(x=>x.id===id)||item;
+            {cartWithProducts.map((item,i)=>{
+              const id=item.productId||i;
               return <div className="cartitem" key={id}>
-                <img src={p.image||productImage(p)} alt={p.name||"Product"}/>
+                <img src={item.image} alt={item.name}/>
                 <div>
-                  <strong>{p.name||item.name||"Product"}</strong>
-                  <div>₹{Number(item.price||p.price||0).toLocaleString("en-IN")}</div>
+                  <strong>{item.name}</strong>
+                  <div>₹{item.price.toLocaleString("en-IN")}</div>
                   <button className="btn light" onClick={()=>changeQuantity(item,-1)}>-</button>
                   {item.quantity||1}
                   <button className="btn light" onClick={()=>changeQuantity(item,1)}>+</button>
@@ -557,6 +588,47 @@ export default function App() {
               <div className="row"><h3>Total: ₹{total.toLocaleString("en-IN")}</h3><button className="btn" disabled={busy} onClick={checkout}>{busy?"Processing...":"Place order"}</button></div>
               <small>Payment gateway is not connected. This submits an order to your backend.</small>
             </>}
+          </section>
+        )}
+
+        {user&&(
+          <section className="panel" id="orders">
+            <div className="row">
+              <h2>Your orders</h2>
+              <button className="btn light" disabled={ordersLoading}
+                onClick={()=>loadOrders(token)}>
+                {ordersLoading?"Loading...":"Refresh orders"}
+              </button>
+            </div>
+            {ordersLoading&&!orders.length&&<p>Loading orders...</p>}
+            {!ordersLoading&&!orders.length&&<p>You have no orders yet.</p>}
+            {orders.map(order=>(
+              <div key={order.orderId} style={{
+                padding:"18px 0",borderBottom:"1px solid #eee"
+              }}>
+                <strong>Order #{String(order.orderId).slice(0,12)}</strong>
+                <div style={{fontSize:12,color:"#777",marginTop:6}}>
+                  {order.createdAt?new Date(order.createdAt).toLocaleString():""}
+                </div>
+                <div style={{marginTop:8}}>
+                  Status: <strong>{order.status||"PENDING"}</strong>
+                  {" · "}
+                  Payment: {order.paymentStatus||"NOT_PAID"}
+                </div>
+                <div style={{marginTop:8}}>
+                  Total: ₹{Number(order.totalAmount||0).toLocaleString("en-IN")}
+                </div>
+                <div style={{marginTop:8,fontSize:12}}>
+                  {(order.items||[]).map(item=>(
+                    <div key={item.productId}>
+                      {item.productName||item.name||item.productId}
+                      {" × "}{item.quantity}
+                      {" — ₹"}{Number(item.lineTotal||item.unitPrice*item.quantity||0).toLocaleString("en-IN")}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
           </section>
         )}
 
